@@ -1,0 +1,32 @@
+{% extends "Care/base.html" %}
+{% block title %}Services{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h1>Services at {{ clinic.name }}</h1><a class="btn" href="{% url 'care:service_create' %}">Add a service</a></div>
+    {% if services %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Service</th><th>Price</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        {% for s in services %}
+          <tr>
+            <td data-label="Service"><strong>{{ s.name }}</strong>{% if s.description %}<br><span class="muted">{{ s.description }}</span>{% endif %}</td>
+            <td data-label="Price">{% if s.price_rwf %}{{ s.price_rwf }} RWF{% else %}At clinic{% endif %}</td>
+            <td data-label="Status">{% if s.is_active %}<span class="badge badge-confirmed">Bookable</span>{% else %}<span class="badge badge-cancelled">Hidden</span>{% endif %}</td>
+            <td class="actions">
+              <a class="btn btn-ghost btn-small" href="{% url 'care:service_update' s.pk %}">Edit</a>
+              <a class="btn btn-danger-ghost btn-small" href="{% url 'care:service_delete' s.pk %}">Delete</a>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty card"><h3>No services yet</h3><p>Add the services patients can book, such as general consultation or vaccination.</p>
+      <a class="btn" href="{% url 'care:service_create' %}">Add your first service</a></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

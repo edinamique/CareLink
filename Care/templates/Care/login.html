@@ -1,0 +1,16 @@
+{% extends "Care/base.html" %}
+{% block title %}Patient log in{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>Patient log in</h1>
+    <form method="post" class="card form-card" novalidate>
+      {% csrf_token %}
+      {% include "Care/_form.html" %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-block" type="submit">Log in</button>
+    </form>
+    <p class="muted center">New here? <a href="{% url 'care:register' %}">Create a patient account</a>.<br>Work at a clinic? <a href="{% url 'care:staff_login' %}">Staff log in</a>.</p>
+  </div>
+</section>
+{% endblock %}

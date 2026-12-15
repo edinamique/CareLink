@@ -1,0 +1,16 @@
+{% extends "Care/base.html" %}
+{% block title %}Clinic settings{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>Clinic settings</h1>
+    <p class="muted">Patients see these details and can only book on the days and hours you set here.</p>
+    <form method="post" class="card form-card" novalidate>
+      {% csrf_token %}
+      {% include "Care/_form.html" %}
+      <button class="btn btn-block" type="submit">Save changes</button>
+    </form>
+    <p class="center"><a href="{% url 'care:service_list' %}">Manage services</a></p>
+  </div>
+</section>
+{% endblock %}

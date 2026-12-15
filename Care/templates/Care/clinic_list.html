@@ -1,0 +1,43 @@
+{% extends "Care/base.html" %}
+{% block title %}Find a clinic{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <h1>Find a clinic</h1>
+    <form class="filters card" method="get">
+      <div class="field"><label for="q">Clinic or area</label>
+        <input id="q" name="q" type="text" value="{{ q }}" placeholder="Name or sector"></div>
+      <div class="field"><label for="district">District</label>
+        <select id="district" name="district"><option value="">Any district</option>
+          {% for d in districts %}<option value="{{ d }}" {% if d == district %}selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="service">Service</label>
+        <input id="service" name="service" type="text" list="service-options" value="{{ service }}" placeholder="e.g. vaccination">
+        <datalist id="service-options">{% for name in all_services %}<option value="{{ name }}">{% endfor %}</datalist></div>
+      <div class="filter-actions"><button class="btn" type="submit">Search</button>
+        <a class="btn btn-ghost" href="{% url 'care:clinic_list' %}">Clear</a></div>
+    </form>
+
+    <p class="muted result-count">{{ total }} clinic{{ total|pluralize }} found</p>
+
+    {% if page.object_list %}
+    <div class="grid">
+      {% for clinic in page.object_list %}{% include "Care/_clinic_card.html" %}{% endfor %}
+    </div>
+    {% if page.paginator.num_pages > 1 %}
+    <nav class="pager" aria-label="Pages">
+      {% if page.has_previous %}<a class="btn btn-ghost btn-small" href="?q={{ q|urlencode }}&district={{ district|urlencode }}&service={{ service|urlencode }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn-ghost btn-small" href="?q={{ q|urlencode }}&district={{ district|urlencode }}&service={{ service|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="empty card">
+      <h2>No clinics match your search</h2>
+      <p>Try a different district or a shorter service name, or clear the filters to see every clinic.</p>
+      <a class="btn" href="{% url 'care:clinic_list' %}">Show all clinics</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

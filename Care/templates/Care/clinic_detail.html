@@ -1,0 +1,49 @@
+{% extends "Care/base.html" %}
+{% block title %}{{ clinic.name }}{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap detail-grid">
+    <div>
+      <p class="crumbs"><a href="{% url 'care:clinic_list' %}">All clinics</a></p>
+      <h1>{{ clinic.name }}</h1>
+      <p class="muted">{{ clinic.sector }}, {{ clinic.district }}{% if clinic.phone %} · Tel {{ clinic.phone }}{% endif %}</p>
+      {% if clinic.description %}<p class="lead small">{{ clinic.description }}</p>{% endif %}
+
+      <h2>Services</h2>
+      {% if services %}
+      <ul class="service-list">
+        {% for s in services %}
+        <li>
+          <div><strong>{{ s.name }}</strong>{% if s.description %}<br><span class="muted">{{ s.description }}</span>{% endif %}</div>
+          <div class="service-side">
+            <span>{% if s.price_rwf %}{{ s.price_rwf }} RWF{% else %}Price at clinic{% endif %}</span>
+            {% if user_role == 'patient' or not user.is_authenticated %}
+            <a class="btn btn-small" href="{% url 'care:book' clinic.pk %}?service={{ s.pk }}">Book</a>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty card"><p>This clinic has not listed any services yet.</p></div>
+      {% endif %}
+    </div>
+
+    <aside class="card side-card">
+      <h2>Opening hours</h2>
+      <p>{{ clinic.open_day_names|join:", " }}<br>{{ clinic.opening_time|time:"H:i" }} to {{ clinic.closing_time|time:"H:i" }}</p>
+      <p class="muted">Appointments are {{ clinic.slot_minutes }} minutes each.</p>
+      <h2>Next open days</h2>
+      <ul class="avail">
+        {% for u in upcoming %}
+        <li><span>{{ u.date|date:"D j M" }}</span>
+          {% if u.free %}<span class="free">{{ u.free }} free slot{{ u.free|pluralize }}</span>{% else %}<span class="full">Fully booked</span>{% endif %}</li>
+        {% empty %}<li class="muted">No open days in the next two weeks.</li>{% endfor %}
+      </ul>
+      {% if user_role == 'patient' or not user.is_authenticated %}
+        {% if services %}<a class="btn btn-block" href="{% url 'care:book' clinic.pk %}">Book an appointment</a>{% endif %}
+      {% endif %}
+    </aside>
+  </div>
+</section>
+{% endblock %}

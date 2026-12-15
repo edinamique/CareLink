@@ -1,0 +1,16 @@
+{% extends "Care/base.html" %}
+{% block title %}Delete service{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>Delete “{{ service.name }}”?</h1>
+    <div class="card form-card">
+      <p>Past appointments keep their history but will no longer show this service name. To stop bookings without deleting, edit the service and untick “Available for booking”.</p>
+      <form method="post" class="row-actions">{% csrf_token %}
+        <button class="btn btn-danger" type="submit">Yes, delete</button>
+        <a class="btn btn-ghost" href="{% url 'care:service_list' %}">Keep it</a>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

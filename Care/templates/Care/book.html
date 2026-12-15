@@ -1,0 +1,58 @@
+{% extends "Care/base.html" %}
+{% load static %}
+{% block title %}{% if instance %}Reschedule{% else %}Book{% endif %} at {{ clinic.name }}{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap detail-grid">
+    <div>
+      <p class="crumbs"><a href="{% url 'care:clinic_detail' clinic.pk %}">{{ clinic.name }}</a></p>
+      <h1>{% if instance %}Reschedule your appointment{% else %}Book an appointment{% endif %}</h1>
+      <form method="post" class="card form-card" id="booking-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="field{% if form.service.errors %} has-error{% endif %}">
+          <label for="{{ form.service.id_for_label }}">Service</label>{{ form.service }}
+          {% for e in form.service.errors %}<p class="error">{{ e }}</p>{% endfor %}
+        </div>
+
+        <div class="field{% if form.date.errors %} has-error{% endif %}">
+          <label for="{{ form.date.id_for_label }}">Date</label>{{ form.date }}
+          <div class="help">Open: {{ clinic.open_day_names|join:", " }}</div>
+          {% for e in form.date.errors %}<p class="error">{{ e }}</p>{% endfor %}
+        </div>
+
+        <div class="field{% if form.time.errors %} has-error{% endif %}">
+          <span class="label" id="slots-label">Time</span>
+          {{ form.time }}
+          <div id="slot-picker" data-url="{% url 'care:available_slots' clinic.pk %}"
+               data-exclude="{{ instance.pk|default:'' }}" aria-labelledby="slots-label" aria-live="polite">
+            <p class="muted">Choose a date to see the free times.</p>
+          </div>
+          <noscript><p class="error">JavaScript is needed to choose a time slot.</p></noscript>
+          {% for e in form.time.errors %}<p class="error">{{ e }}</p>{% endfor %}
+        </div>
+
+        <div class="field">
+          <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>{{ form.reason }}
+        </div>
+
+        <button class="btn btn-block" type="submit">{% if instance %}Save new time{% else %}Confirm booking{% endif %}</button>
+      </form>
+    </div>
+
+    <aside class="card side-card">
+      <h2>{{ clinic.name }}</h2>
+      <p class="muted">{{ clinic.sector }}, {{ clinic.district }}</p>
+      <p>{{ clinic.open_day_names|join:", " }}<br>{{ clinic.opening_time|time:"H:i" }} to {{ clinic.closing_time|time:"H:i" }}</p>
+      <div class="legend">
+        <span><i class="dot dot-free"></i>Free</span>
+        <span><i class="dot dot-taken"></i>Taken</span>
+        <span><i class="dot dot-picked"></i>Your choice</span>
+      </div>
+      {% if instance %}<p class="muted">Your current time is {{ instance.date|date:"D j M" }} at {{ instance.time|time:"H:i" }}. Your own slot stays selectable.</p>{% endif %}
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'Care/js/booking.js' %}"></script>{% endblock %}

@@ -1,0 +1,9 @@
+<article class="card clinic-card">
+  <h3><a href="{% url 'care:clinic_detail' clinic.pk %}">{{ clinic.name }}</a></h3>
+  <p class="muted">{{ clinic.sector }}, {{ clinic.district }}</p>
+  <p class="meta">Open {{ clinic.open_day_names|join:", " }} · {{ clinic.opening_time|time:"H:i" }} to {{ clinic.closing_time|time:"H:i" }}</p>
+  <ul class="chips">
+    {% for s in clinic.services.all|slice:":4" %}{% if s.is_active %}<li>{{ s.name }}</li>{% endif %}{% endfor %}
+  </ul>
+  <a class="btn btn-small" href="{% url 'care:clinic_detail' clinic.pk %}">View and book</a>
+</article>

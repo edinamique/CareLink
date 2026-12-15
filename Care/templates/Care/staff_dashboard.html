@@ -1,0 +1,66 @@
+{% extends "Care/base.html" %}
+{% block title %}Schedule{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <p class="crumbs">{{ clinic.name }}</p>
+    <h1>{% if is_today %}Today's schedule{% else %}Schedule for {{ day|date:"l j F" }}{% endif %}</h1>
+
+    <div class="day-nav">
+      <a class="btn btn-ghost btn-small" href="?date={{ prev_day|date:'Y-m-d' }}">Previous day</a>
+      <form method="get" class="inline-form"><label class="sr-only" for="pick-date">Pick a date</label>
+        <input id="pick-date" type="date" name="date" value="{{ day|date:'Y-m-d' }}">
+        <button class="btn btn-small" type="submit">Go</button></form>
+      <a class="btn btn-ghost btn-small" href="?date={{ next_day|date:'Y-m-d' }}">Next day</a>
+      {% if not is_today %}<a class="btn btn-ghost btn-small" href="{% url 'care:dashboard' %}">Back to today</a>{% endif %}
+    </div>
+
+    <div class="stats">
+      <a class="stat stat-pending" href="?date={{ day|date:'Y-m-d' }}&status=pending"><strong>{{ counts.pending }}</strong>Pending</a>
+      <a class="stat stat-confirmed" href="?date={{ day|date:'Y-m-d' }}&status=confirmed"><strong>{{ counts.confirmed }}</strong>Confirmed</a>
+      <a class="stat stat-completed" href="?date={{ day|date:'Y-m-d' }}&status=completed"><strong>{{ counts.completed }}</strong>Completed</a>
+      <a class="stat stat-cancelled" href="?date={{ day|date:'Y-m-d' }}&status=cancelled"><strong>{{ counts.cancelled }}</strong>Cancelled</a>
+      <div class="stat stat-plain"><strong>{{ free_slots }}</strong>Free slots</div>
+    </div>
+    <p class="muted">{{ week_total }} active appointment{{ week_total|pluralize }} in the next 7 days.
+      {% if status %}Showing {{ status }} only. <a href="?date={{ day|date:'Y-m-d' }}">Show all</a>{% endif %}</p>
+
+    {% if not service_count %}
+    <div class="alert alert-info">You have no active services yet, so patients cannot book. <a href="{% url 'care:service_create' %}">Add your first service</a>.</div>
+    {% endif %}
+    {% if not day_open %}<div class="alert alert-info">The clinic is closed on {{ day|date:"l" }}s according to your settings.</div>{% endif %}
+
+    {% if appointments %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Patient</th><th>Service</th><th>Reason</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        {% for a in appointments %}
+          <tr>
+            <td data-label="Time"><strong>{{ a.time|time:"H:i" }}</strong></td>
+            <td data-label="Patient">{{ a.patient.get_full_name|default:a.patient.username }}{% if a.patient.profile.phone %}<br><span class="muted">{{ a.patient.profile.phone }}</span>{% endif %}</td>
+            <td data-label="Service">{{ a.service.name|default:"-" }}</td>
+            <td data-label="Reason">{{ a.reason|default:"-" }}</td>
+            <td data-label="Status">{% include "Care/_status.html" with status=a.status label=a.get_status_display %}</td>
+            <td class="actions">
+              {% if a.status == 'pending' %}
+                <form method="post" action="{% url 'care:staff_action' a.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-small" type="submit">Confirm</button></form>
+              {% elif a.status == 'confirmed' %}
+                <form method="post" action="{% url 'care:staff_action' a.pk 'complete' %}">{% csrf_token %}<button class="btn btn-small" type="submit">Mark completed</button></form>
+              {% endif %}
+              {% if a.status == 'pending' or a.status == 'confirmed' %}
+                <form method="post" action="{% url 'care:staff_action' a.pk 'cancel' %}" data-confirm="Cancel this appointment? The patient will be notified.">{% csrf_token %}<button class="btn btn-danger-ghost btn-small" type="submit">Cancel</button></form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty card"><h3>No appointments {% if status %}with this status {% endif %}on this day</h3>
+      <p>New bookings appear here as soon as patients make them.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

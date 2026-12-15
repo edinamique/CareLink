@@ -1,0 +1,17 @@
+{% extends "Care/base.html" %}
+{% block title %}Cancel appointment{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>Cancel this appointment?</h1>
+    <div class="card form-card">
+      <p><strong>{{ appointment.clinic.name }}</strong><br>{{ appointment.service.name|default:"-" }}<br>{{ appointment.date|date:"l j F Y" }} at {{ appointment.time|time:"H:i" }}</p>
+      <p class="muted">The slot becomes free for other patients straight away.</p>
+      <form method="post" class="row-actions">{% csrf_token %}
+        <button class="btn btn-danger" type="submit">Yes, cancel it</button>
+        <a class="btn btn-ghost" href="{% url 'care:my_appointments' %}">Keep it</a>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

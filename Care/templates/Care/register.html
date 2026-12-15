@@ -1,0 +1,23 @@
+{% extends "Care/base.html" %}
+{% block title %}{% if mode == 'clinic' %}Register your clinic{% else %}Create your account{% endif %}{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>{% if mode == 'clinic' %}Register your clinic{% else %}Create your account{% endif %}</h1>
+    <p class="muted">
+      {% if mode == 'clinic' %}Create the clinic and your staff login. You will add services and hours next.
+      {% else %}Book and manage your clinic visits in one place.{% endif %}
+    </p>
+    <form method="post" class="card form-card" novalidate>
+      {% csrf_token %}
+      {% include "Care/_form.html" %}
+      <button class="btn btn-block" type="submit">{% if mode == 'clinic' %}Register clinic{% else %}Create account{% endif %}</button>
+    </form>
+    <p class="muted center">
+      Already registered? {% if mode == 'clinic' %}<a href="{% url 'care:staff_login' %}">Staff log in</a>{% else %}<a href="{% url 'care:login' %}">Log in</a>{% endif %}.
+      {% if mode == 'clinic' %}Looking to book? <a href="{% url 'care:register' %}">Patient account</a>.
+      {% else %}Run a clinic? <a href="{% url 'care:register_clinic' %}">Register it here</a>.{% endif %}
+    </p>
+  </div>
+</section>
+{% endblock %}

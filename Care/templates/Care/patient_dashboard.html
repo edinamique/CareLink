@@ -1,0 +1,45 @@
+{% extends "Care/base.html" %}
+{% block title %}My dashboard{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+
+    {% for a in reminders %}
+    <div class="reminder" role="alert">
+      <strong>Reminder:</strong> your {{ a.service.name|default:"appointment" }} at {{ a.clinic.name }} is {% if a.date == today %}today{% else %}on {{ a.date|date:"l" }}{% endif %} at {{ a.time|time:"H:i" }}.
+    </div>
+    {% endfor %}
+
+    <div class="section-head"><h2>Upcoming appointments</h2><a class="btn btn-small" href="{% url 'care:clinic_list' %}">Book a visit</a></div>
+    {% if upcoming %}
+    <div class="grid">
+      {% for a in upcoming %}
+      <article class="card appt">
+        <p class="appt-when">{{ a.date|date:"D j M" }} · {{ a.time|time:"H:i" }}</p>
+        <h3>{{ a.clinic.name }}</h3>
+        <p class="muted">{{ a.service.name|default:"-" }}</p>
+        {% include "Care/_status.html" with status=a.status label=a.get_status_display %}
+        <div class="row-actions">
+          <a class="btn btn-ghost btn-small" href="{% url 'care:reschedule' a.pk %}">Reschedule</a>
+          <a class="btn btn-danger-ghost btn-small" href="{% url 'care:cancel' a.pk %}">Cancel</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty card"><h3>No upcoming appointments</h3><p>Find a clinic and pick a time that suits you.</p>
+      <a class="btn" href="{% url 'care:clinic_list' %}">Find a clinic</a></div>
+    {% endif %}
+
+    {% if recent %}
+    <div class="section-head"><h2>Recent history</h2><a href="{% url 'care:my_appointments' %}">See all</a></div>
+    <ul class="history">
+      {% for a in recent %}
+      <li><span>{{ a.date|date:"j M Y" }} · {{ a.clinic.name }}</span>{% include "Care/_status.html" with status=a.status label=a.get_status_display %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

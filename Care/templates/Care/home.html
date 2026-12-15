@@ -1,0 +1,84 @@
+{% extends "Care/base.html" %}
+{% block title %}Book a clinic visit without the queue{% endblock %}
+{% block content %}
+<style>
+  .how-compact { padding: 1.5rem 0; }
+  .how-compact h2 { font-size: 1.15rem; margin-bottom: .75rem; }
+  .how-compact h3 { font-size: .95rem; margin-bottom: .25rem; }
+  .how-compact p { font-size: .85rem; margin-bottom: 0; }
+  .how-compact .steps { margin-top: .5rem; gap: 1rem; }
+  .how-compact .steps li { padding-top: .5rem; font-size: .85rem; }
+  .featured-compact { padding: 1rem 0 1.25rem; }
+  .featured-compact .section-head { margin: 0 0 .6rem; }
+  .featured-compact h2 { font-size: 1.15rem; }
+  .featured-compact .grid { gap: .75rem; }
+  .featured-compact .card { padding: .75rem .9rem; font-size: .85rem; }
+  .featured-compact h3 { font-size: .95rem; margin-bottom: .2rem; }
+  .featured-compact p { margin: 0 0 .4rem; }
+  .featured-compact .chips { margin: 0 0 .5rem; gap: .3rem; }
+  .featured-compact .chips li { font-size: .75rem; padding: .05rem .5rem; }
+  .featured-compact .btn { font-size: .8rem; padding: .2rem .6rem; }
+</style>
+<section class="hero">
+  <div class="wrap">
+    <div style="max-width: 720px;">
+      <h1>Book your clinic visit. Skip the bench.</h1>
+      <p class="lead">See which clinics and services are available, choose a time from your phone, and get a reminder before you go. No more losing a day to a short consultation.</p>
+      <form class="hero-search" action="{% url 'care:clinic_list' %}" method="get">
+        <div class="field">
+          <label for="hs-district">District</label>
+          <select id="hs-district" name="district">
+            <option value="">Any district</option>
+            {% for d in districts %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="hs-service">Service</label>
+          <input id="hs-service" name="service" type="text" placeholder="e.g. dental, vaccination">
+        </div>
+        <button class="btn" type="submit">Find clinics</button>
+      </form>
+    </div>
+
+  </div>
+</section>
+
+
+{% if featured %}
+<section class="section section-tint featured-compact">
+  <div class="wrap">
+    <div class="section-head"><h2>Clinics you can book today</h2><a href="{% url 'care:clinic_list' %}">See all clinics</a></div>
+    <div class="grid">
+      {% for clinic in featured %}{% include "Care/_clinic_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section how-compact">
+  <div class="wrap">
+    <h2>How booking works</h2>
+    <ol class="steps">
+      <li><h3>Find a clinic</h3><p>Search by district or service and see what each clinic offers and when it is open.</p></li>
+      <li><h3>Pick a time</h3><p>Choose a date and tap a free slot. Taken slots are greyed out, so you cannot be double-booked.</p></li>
+      <li><h3>Get a reminder</h3><p>The clinic confirms your visit and you are reminded before you travel. Plans changed? Reschedule or cancel in one tap.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap split">
+    <div>
+      <h2>Run a clinic?</h2>
+      <p>Replace the paper register with one clear schedule. Set your opening days and services, see the day's appointments in one place, and confirm, complete or cancel with a tap.</p>
+      <a class="btn btn-outline" href="{% url 'care:register_clinic' %}">Register your clinic</a>
+    </div>
+    <ul class="ticks">
+      <li>Set your own days, hours and appointment length</li>
+      <li>Double bookings are blocked automatically</li>
+      <li>Patients are told when you confirm or cancel</li>
+      <li>Works on any phone, no app to install</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

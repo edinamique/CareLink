@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CareLink Rwanda{% endblock %} | CareLink Rwanda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'Care/css/style.css' %}">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="{% url 'care:home' %}" aria-label="CareLink Rwanda home">
+      <span class="brand-mark" aria-hidden="true"></span>CareLink <span class="brand-sub">Rwanda</span>
+    </a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links" type="button">Menu</button>
+    <nav id="nav-links" class="nav-links" aria-label="Main">
+      <a href="{% url 'care:clinic_list' %}" {% if request.resolver_match.url_name == 'clinic_list' %}aria-current="page"{% endif %}>Find a clinic</a>
+      {% if user.is_authenticated %}
+        {% if user_role == 'patient' %}
+          <a href="{% url 'care:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>My dashboard</a>
+          <a href="{% url 'care:my_appointments' %}" {% if request.resolver_match.url_name == 'my_appointments' %}aria-current="page"{% endif %}>My appointments</a>
+        {% elif user_role == 'staff' %}
+          <a href="{% url 'care:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>Schedule</a>
+          <a href="{% url 'care:service_list' %}">Services</a>
+          <a href="{% url 'care:clinic_settings' %}">Clinic settings</a>
+        {% elif user_role == 'admin' %}
+          <a href="{% url 'admin:index' %}">Admin</a>
+        {% endif %}
+        <form method="post" action="{% url 'care:logout' %}" class="inline-form">{% csrf_token %}
+          <button type="submit" class="link-button">Log out ({{ user.first_name|default:user.username }})</button>
+        </form>
+      {% else %}
+        <a href="{% url 'care:login' %}">Patient log in</a>
+        <a href="{% url 'care:staff_login' %}">Staff log in</a>
+        <a class="btn btn-small" href="{% url 'care:register' %}">Create account</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+{% if messages %}
+<div class="wrap messages" role="status">
+  {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<main id="main">{% block content %}{% endblock %}</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>CareLink Rwanda</strong>: book local clinic appointments from your phone.</p>
+  </div>
+</footer>
+<script src="{% static 'Care/js/site.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
