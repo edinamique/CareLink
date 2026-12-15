@@ -3,6 +3,7 @@ from datetime import timedelta
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -26,13 +27,17 @@ class StaffLoginForm(AuthenticationForm):
 
     clinic = forms.ModelChoiceField(queryset=Clinic.objects.order_by("name"),
                                     empty_label="Choose your clinic")
-    field_order = ["clinic", "username", "password"]
+    staff_type = forms.ChoiceField(label="I am a",
+                                   choices=[("", "Choose your role")] + Profile.STAFF_TYPE_CHOICES)
+    field_order = ["clinic", "staff_type", "username", "password"]
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         clinic = self.cleaned_data.get("clinic")
-        if user_role(user) != "staff" or (clinic and user.profile.clinic_id != clinic.pk):
-            raise ValidationError("This account is not a staff account for the selected clinic.")
+        staff_type = self.cleaned_data.get("staff_type")
+        if (user_role(user) != "staff" or (clinic and user.profile.clinic_id != clinic.pk)
+                or (staff_type and user.profile.staff_type != staff_type)):
+            raise ValidationError("This account does not match the selected clinic and role.")
 
 
 class PatientRegisterForm(UserCreationForm):
@@ -108,6 +113,116 @@ class ClinicRegisterForm(UserCreationForm):
 
 
 # ----------------------------------------------------------------- clinic staff
+class StaffProfileForm(forms.ModelForm):
+    """A staff member's own details."""
+
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(max_length=150)
+    email = forms.EmailField()
+
+    class Meta:
+        model = Profile
+        fields = ["phone", "specialization", "bio"]
+        widgets = {"bio": forms.Textarea(attrs={"rows": 3})}
+
+    field_order = ["first_name", "last_name", "email", "phone", "specialization", "bio"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.order_fields(self.field_order)
+        if self.instance.pk:
+            for name in ("first_name", "last_name", "email"):
+                self.initial[name] = getattr(self.instance.user, name)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        others = User.objects.filter(email__iexact=email)
+        if self.instance.pk:
+            others = others.exclude(pk=self.instance.user_id)
+        if others.exists():
+            raise ValidationError("An account with this email already exists.")
+        return email
+
+    @transaction.atomic
+    def save(self):
+        profile = super().save()
+        for name in ("first_name", "last_name", "email"):
+            setattr(profile.user, name, self.cleaned_data[name])
+        profile.user.save()
+        return profile
+
+
+TEAM_TYPES = [(Profile.DOCTOR, "Doctor"), (Profile.RECEPTIONIST, "Receptionist")]
+
+
+class TeamCreateForm(UserCreationForm):
+    """Used by a clinic admin to create a doctor or receptionist account."""
+
+    staff_type = forms.ChoiceField(choices=TEAM_TYPES, label="Role")
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(max_length=150)
+    email = forms.EmailField()
+    phone = forms.CharField(max_length=20, required=False)
+    specialization = forms.CharField(max_length=100, required=False,
+                                     help_text="For doctors, e.g. Dentist.")
+    bio = forms.CharField(max_length=500, required=False, label="About / qualifications",
+                          widget=forms.Textarea(attrs={"rows": 3}))
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("first_name", "last_name", "username", "email")
+
+    field_order = ["staff_type", "first_name", "last_name", "username", "email", "phone",
+                   "specialization", "bio", "password1", "password2"]
+
+    def __init__(self, *args, clinic, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.clinic = clinic
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("An account with this email already exists.")
+        return email
+
+    @transaction.atomic
+    def save(self, commit=True):
+        user = super().save(commit=True)
+        data = self.cleaned_data
+        Profile.objects.create(
+            user=user, role=Profile.STAFF, clinic=self.clinic, staff_type=data["staff_type"],
+            phone=data["phone"], specialization=data["specialization"], bio=data["bio"])
+        return user
+
+
+class TeamEditForm(StaffProfileForm):
+    staff_type = forms.ChoiceField(choices=TEAM_TYPES, label="Role")
+    is_active = forms.BooleanField(required=False, label="Account can log in")
+    new_password = forms.CharField(required=False, widget=forms.PasswordInput,
+                                   help_text="Leave empty to keep the current password.")
+
+    field_order = ["staff_type"] + StaffProfileForm.field_order + ["new_password", "is_active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["staff_type"] = self.instance.staff_type
+        self.initial["is_active"] = self.instance.user.is_active
+
+    def clean_new_password(self):
+        password = self.cleaned_data["new_password"]
+        if password:
+            validate_password(password, self.instance.user)
+        return password
+
+    @transaction.atomic
+    def save(self):
+        self.instance.staff_type = self.cleaned_data["staff_type"]
+        self.instance.user.is_active = self.cleaned_data["is_active"]
+        if self.cleaned_data["new_password"]:
+            self.instance.user.set_password(self.cleaned_data["new_password"])
+        return super().save()
+
+
 class ClinicSettingsForm(forms.ModelForm):
     open_days = forms.MultipleChoiceField(
         choices=[(str(n), name) for n, name in WEEKDAYS],

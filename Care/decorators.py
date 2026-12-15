@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 
-from .models import user_role
+from .models import Profile, user_role
 
 
 def role_required(role):
@@ -31,3 +31,16 @@ def role_required(role):
 
 patient_required = role_required("patient")
 staff_required = role_required("staff")
+
+
+def clinic_admin_required(view):
+    """Only the admin of a clinic (not its doctors or receptionists)."""
+
+    @wraps(view)
+    @staff_required
+    def wrapper(request, *args, **kwargs):
+        if request.user.profile.staff_type != Profile.ADMIN:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return wrapper

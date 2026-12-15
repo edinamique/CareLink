@@ -126,12 +126,27 @@ class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default=PATIENT)
     phone = models.CharField(max_length=20, blank=True)
+    ADMIN, DOCTOR, RECEPTIONIST = "admin", "doctor", "receptionist"
+    STAFF_TYPE_CHOICES = [(DOCTOR, "Doctor"), (RECEPTIONIST, "Receptionist"),
+                          (ADMIN, "Clinic admin")]
+
+    staff_type = models.CharField(max_length=12, choices=STAFF_TYPE_CHOICES, default=ADMIN,
+                                  help_text="Only for clinic staff.")
+    specialization = models.CharField(max_length=100, blank=True)
+    bio = models.TextField("About / qualifications", max_length=500, blank=True)
     clinic = models.ForeignKey(Clinic, null=True, blank=True, on_delete=models.SET_NULL,
                                related_name="staff_members",
                                help_text="Only for clinic staff.")
 
     def __str__(self):
         return f"{self.user.username} ({self.get_role_display()})"
+
+
+STAFF_ACTIONS = {
+    Profile.ADMIN: {"confirm", "complete", "cancel"},
+    Profile.RECEPTIONIST: {"confirm", "cancel"},
+    Profile.DOCTOR: {"complete"},
+}
 
 
 def user_role(user):

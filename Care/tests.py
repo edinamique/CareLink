@@ -215,3 +215,44 @@ class RegistrationTests(TestCase):
                            ("care:clinic_detail", [clinic.pk]), ("care:login", []),
                            ("care:register", []), ("care:register_clinic", [])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+
+
+class StaffRoleTests(TestCase):
+    def setUp(self):
+        self.clinic = make_clinic()
+        make_staff(self.clinic, "boss")
+        self.client.login(username="boss", password="pass12345")
+
+    def add(self, username, staff_type):
+        return self.client.post(reverse("care:team_add"), {
+            "staff_type": staff_type, "first_name": "A", "last_name": "B", "username": username,
+            "email": f"{username}@x.com", "password1": "Str0ng-pass-99", "password2": "Str0ng-pass-99"})
+
+    def test_admin_creates_accounts_and_roles_are_limited(self):
+        self.add("doc", "doctor")
+        self.add("desk", "receptionist")
+        appt = Appointment.objects.create(
+            patient=make_patient(), clinic=self.clinic, service=self.clinic.services.first(),
+            date=future_day(), time=time(9, 0))
+        confirm = reverse("care:staff_action", args=[appt.pk, "confirm"])
+        for username, role, allowed in [("doc", "doctor", False), ("desk", "receptionist", True)]:
+            self.client.logout()
+            data = {"clinic": self.clinic.pk, "username": username, "password": "Str0ng-pass-99"}
+            self.client.post(reverse("care:staff_login"), {**data, "staff_type": "admin"})
+            self.assertNotIn("_auth_user_id", self.client.session)
+            self.client.post(reverse("care:staff_login"), {**data, "staff_type": role})
+            self.assertIn("_auth_user_id", self.client.session)
+            for page in ["care:dashboard", "care:staff_profile"]:
+                self.assertEqual(self.client.get(reverse(page)).status_code, 200)
+            self.assertEqual(self.client.get(reverse("care:team_list")).status_code, 403)
+            self.assertEqual(self.client.post(confirm).status_code, 302 if allowed else 403)
+
+    def test_admin_pages_and_edit(self):
+        self.add("doc", "doctor")
+        pk = User.objects.get(username="doc").profile.pk
+        for url in [reverse("care:team_list"), reverse("care:team_add"),
+                    reverse("care:team_edit", args=[pk])]:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(reverse("care:team_edit", args=[pk]), {
+            "staff_type": "doctor", "first_name": "A", "last_name": "B", "email": "doc@x.com"})
+        self.assertFalse(User.objects.get(username="doc").is_active)

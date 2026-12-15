@@ -25,8 +25,8 @@ class ServiceAdmin(admin.ModelAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "role", "clinic", "phone")
-    list_filter = ("role",)
+    list_display = ("user", "role", "staff_type", "clinic", "phone")
+    list_filter = ("role", "staff_type")
 
 
 @admin.register(Appointment)

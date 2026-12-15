@@ -25,7 +25,7 @@
     <p class="muted">{{ week_total }} active appointment{{ week_total|pluralize }} in the next 7 days.
       {% if status %}Showing {{ status }} only. <a href="?date={{ day|date:'Y-m-d' }}">Show all</a>{% endif %}</p>
 
-    {% if not service_count %}
+    {% if not service_count and staff_type == 'admin' %}
     <div class="alert alert-info">You have no active services yet, so patients cannot book. <a href="{% url 'care:service_create' %}">Add your first service</a>.</div>
     {% endif %}
     {% if not day_open %}<div class="alert alert-info">The clinic is closed on {{ day|date:"l" }}s according to your settings.</div>{% endif %}
@@ -43,14 +43,14 @@
             <td data-label="Reason">{{ a.reason|default:"-" }}</td>
             <td data-label="Status">{% include "Care/_status.html" with status=a.status label=a.get_status_display %}</td>
             <td class="actions">
-              {% if a.status == 'pending' %}
+              {% if a.status == 'pending' and 'confirm' in staff_actions %}
                 <form method="post" action="{% url 'care:staff_action' a.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-small" type="submit">Confirm</button></form>
-              {% elif a.status == 'confirmed' %}
+              {% elif a.status == 'confirmed' and 'complete' in staff_actions %}
                 <form method="post" action="{% url 'care:staff_action' a.pk 'complete' %}">{% csrf_token %}<button class="btn btn-small" type="submit">Mark completed</button></form>
               {% endif %}
-              {% if a.status == 'pending' or a.status == 'confirmed' %}
+              {% if 'cancel' in staff_actions %}{% if a.status == 'pending' or a.status == 'confirmed' %}
                 <form method="post" action="{% url 'care:staff_action' a.pk 'cancel' %}" data-confirm="Cancel this appointment? The patient will be notified.">{% csrf_token %}<button class="btn btn-danger-ghost btn-small" type="submit">Cancel</button></form>
-              {% endif %}
+              {% endif %}{% endif %}
             </td>
           </tr>
         {% endfor %}

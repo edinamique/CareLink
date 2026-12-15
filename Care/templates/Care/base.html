@@ -26,8 +26,12 @@
           <a href="{% url 'care:my_appointments' %}" {% if request.resolver_match.url_name == 'my_appointments' %}aria-current="page"{% endif %}>My appointments</a>
         {% elif user_role == 'staff' %}
           <a href="{% url 'care:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>Schedule</a>
-          <a href="{% url 'care:service_list' %}">Services</a>
-          <a href="{% url 'care:clinic_settings' %}">Clinic settings</a>
+          {% if staff_type == 'admin' %}
+            <a href="{% url 'care:team_list' %}">Team</a>
+            <a href="{% url 'care:service_list' %}">Services</a>
+            <a href="{% url 'care:clinic_settings' %}">Clinic settings</a>
+          {% endif %}
+          <a href="{% url 'care:staff_profile' %}">My profile</a>
         {% elif user_role == 'admin' %}
           <a href="{% url 'admin:index' %}">Admin</a>
         {% endif %}

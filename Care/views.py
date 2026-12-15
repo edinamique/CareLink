@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
@@ -17,10 +18,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .decorators import patient_required, staff_required
+from .decorators import clinic_admin_required, patient_required, staff_required
 from .forms import (AppointmentForm, ClinicRegisterForm, ClinicSettingsForm,
-                    PatientRegisterForm, ServiceForm)
-from .models import DISTRICTS, Appointment, Clinic, Service, user_role
+                    PatientRegisterForm, ServiceForm, StaffProfileForm, TeamCreateForm,
+                    TeamEditForm)
+from .models import (DISTRICTS, STAFF_ACTIONS, Appointment, Clinic, Profile, Service,
+                     user_role)
 from .notifications import notify_patient
 
 ACTIVE_STATUSES = (Appointment.PENDING, Appointment.CONFIRMED)
@@ -297,6 +300,8 @@ ACTION_TEXT = {
 @require_POST
 def staff_appointment_action(request, pk, action):
     clinic = request.user.profile.clinic
+    if action not in STAFF_ACTIONS[request.user.profile.staff_type]:
+        raise PermissionDenied
     appointment = get_object_or_404(Appointment, pk=pk, clinic=clinic)  # own clinic only
     new_status = TRANSITIONS.get(appointment.status, {}).get(action)
     day = appointment.date.isoformat()
@@ -310,7 +315,7 @@ def staff_appointment_action(request, pk, action):
     return redirect(f"{reverse('care:dashboard')}?date={day}")
 
 
-@staff_required
+@clinic_admin_required
 def clinic_settings(request):
     clinic = request.user.profile.clinic
     form = ClinicSettingsForm(request.POST or None, instance=clinic)
@@ -321,14 +326,14 @@ def clinic_settings(request):
     return render(request, "Care/clinic_settings.html", {"form": form, "clinic": clinic})
 
 
-@staff_required
+@clinic_admin_required
 def service_list(request):
     clinic = request.user.profile.clinic
     return render(request, "Care/service_list.html", {
         "clinic": clinic, "services": clinic.services.all()})
 
 
-@staff_required
+@clinic_admin_required
 def service_create(request):
     clinic = request.user.profile.clinic
     form = ServiceForm(request.POST or None, clinic=clinic)
@@ -341,7 +346,7 @@ def service_create(request):
     return render(request, "Care/service_form.html", {"form": form, "title": "Add a service"})
 
 
-@staff_required
+@clinic_admin_required
 def service_update(request, pk):
     service = get_object_or_404(Service, pk=pk, clinic=request.user.profile.clinic)
     form = ServiceForm(request.POST or None, instance=service, clinic=service.clinic)
@@ -352,7 +357,7 @@ def service_update(request, pk):
     return render(request, "Care/service_form.html", {"form": form, "title": "Edit service"})
 
 
-@staff_required
+@clinic_admin_required
 def service_delete(request, pk):
     service = get_object_or_404(Service, pk=pk, clinic=request.user.profile.clinic)
     if request.method == "POST":
@@ -360,3 +365,48 @@ def service_delete(request, pk):
         messages.success(request, "Service removed.")
         return redirect("care:service_list")
     return render(request, "Care/service_confirm_delete.html", {"service": service})
+
+
+# ============================================================ staff accounts
+@staff_required
+def staff_profile(request):
+    form = StaffProfileForm(request.POST or None, instance=request.user.profile)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Your profile is saved.")
+        return redirect("care:staff_profile")
+    return render(request, "Care/staff_form.html", {"form": form, "title": "My profile"})
+
+
+@clinic_admin_required
+def team_list(request):
+    clinic = request.user.profile.clinic
+    return render(request, "Care/team_list.html", {
+        "clinic": clinic,
+        "members": clinic.staff_members.filter(role=Profile.STAFF)
+        .select_related("user").order_by("staff_type", "user__first_name"),
+    })
+
+
+@clinic_admin_required
+def team_add(request):
+    form = TeamCreateForm(request.POST or None, clinic=request.user.profile.clinic)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        messages.success(request, f"Account “{user.username}” created.")
+        return redirect("care:team_list")
+    return render(request, "Care/staff_form.html", {"form": form, "title": "Add a team member"})
+
+
+@clinic_admin_required
+def team_edit(request, pk):
+    # only doctors and receptionists of the admin's own clinic
+    member = get_object_or_404(
+        Profile, pk=pk, clinic=request.user.profile.clinic, role=Profile.STAFF,
+        staff_type__in=[Profile.DOCTOR, Profile.RECEPTIONIST])
+    form = TeamEditForm(request.POST or None, instance=member)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Account updated.")
+        return redirect("care:team_list")
+    return render(request, "Care/staff_form.html", {"form": form, "title": "Edit team member"})

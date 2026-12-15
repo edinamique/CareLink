@@ -24,6 +24,10 @@ urlpatterns = [
                                                       authentication_form=StaffLoginForm,
                                                       redirect_authenticated_user=True),
          name="staff_login"),
+    path("staff/profile/", views.staff_profile, name="staff_profile"),
+    path("staff/team/", views.team_list, name="team_list"),
+    path("staff/team/add/", views.team_add, name="team_add"),
+    path("staff/team/<int:pk>/edit/", views.team_edit, name="team_edit"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
 

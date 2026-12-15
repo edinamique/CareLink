@@ -1,0 +1,14 @@
+{% extends "Care/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap narrow">
+    <h1>{{ title }}</h1>
+    <form method="post" class="card form-card" novalidate>
+      {% csrf_token %}
+      {% include "Care/_form.html" %}
+      <button class="btn btn-block" type="submit">Save</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

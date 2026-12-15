@@ -1,0 +1,25 @@
+{% extends "Care/base.html" %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h1>Team at {{ clinic.name }}</h1><a class="btn" href="{% url 'care:team_add' %}">Add doctor or receptionist</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Role</th><th>Contact</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        {% for m in members %}
+          <tr>
+            <td data-label="Name"><strong>{{ m.user.get_full_name|default:m.user.username }}</strong><br><span class="muted">{{ m.user.username }}</span></td>
+            <td data-label="Role">{{ m.get_staff_type_display }}{% if m.specialization %}<br><span class="muted">{{ m.specialization }}</span>{% endif %}</td>
+            <td data-label="Contact">{{ m.user.email }}{% if m.phone %}<br><span class="muted">{{ m.phone }}</span>{% endif %}</td>
+            <td data-label="Status">{% if m.user.is_active %}<span class="badge badge-confirmed">Active</span>{% else %}<span class="badge badge-cancelled">Disabled</span>{% endif %}</td>
+            <td class="actions">{% if m.staff_type != 'admin' %}<a class="btn btn-ghost btn-small" href="{% url 'care:team_edit' m.pk %}">Edit</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
