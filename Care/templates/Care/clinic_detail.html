@@ -17,7 +17,7 @@
           <div><strong>{{ s.name }}</strong>{% if s.description %}<br><span class="muted">{{ s.description }}</span>{% endif %}</div>
           <div class="service-side">
             <span>{% if s.price_rwf %}{{ s.price_rwf }} RWF{% else %}Price at clinic{% endif %}</span>
-            {% if user_role == 'patient' or not user.is_authenticated %}
+            {% if user.profile.role == 'patient' or not user.is_authenticated %}
             <a class="btn btn-small" href="{% url 'care:book' clinic.pk %}?service={{ s.pk }}">Book</a>
             {% endif %}
           </div>
@@ -40,7 +40,7 @@
           {% if u.free %}<span class="free">{{ u.free }} free slot{{ u.free|pluralize }}</span>{% else %}<span class="full">Fully booked</span>{% endif %}</li>
         {% empty %}<li class="muted">No open days in the next two weeks.</li>{% endfor %}
       </ul>
-      {% if user_role == 'patient' or not user.is_authenticated %}
+      {% if user.profile.role == 'patient' or not user.is_authenticated %}
         {% if services %}<a class="btn btn-block" href="{% url 'care:book' clinic.pk %}">Book an appointment</a>{% endif %}
       {% endif %}
     </aside>

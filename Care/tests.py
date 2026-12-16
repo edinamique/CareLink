@@ -1,6 +1,6 @@
 from datetime import time, timedelta
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, Permission, User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -256,3 +256,74 @@ class StaffRoleTests(TestCase):
         self.client.post(reverse("care:team_edit", args=[pk]), {
             "staff_type": "doctor", "first_name": "A", "last_name": "B", "email": "doc@x.com"})
         self.assertFalse(User.objects.get(username="doc").is_active)
+
+
+class ServiceClassBasedViewTests(TestCase):
+    def setUp(self):
+        self.clinic = make_clinic()
+        self.other = make_clinic("Other Clinic")
+        self.boss = make_staff(self.clinic, "boss")
+        self.client.force_login(self.boss)
+        self.service = self.clinic.services.first()
+
+    def test_crud_pages(self):
+        self.assertContains(self.client.get(reverse("care:service_list")), "General consultation")
+        self.client.post(reverse("care:service_create"), {"name": "Dental check", "price_rwf": "5000", "is_active": "on"})
+        new = Service.objects.get(name="Dental check")
+        self.assertEqual(new.clinic, self.clinic)
+        self.client.post(reverse("care:service_update", args=[new.pk]), {"name": "Dental visit", "price_rwf": "5000"})
+        new.refresh_from_db()
+        self.assertEqual(new.name, "Dental visit")
+        self.assertEqual(self.client.get(reverse("care:service_delete", args=[new.pk])).status_code, 200)
+        self.client.post(reverse("care:service_delete", args=[new.pk]))
+        self.assertFalse(Service.objects.filter(pk=new.pk).exists())
+
+    def test_only_own_clinic_and_only_clinic_admin(self):
+        theirs = self.other.services.first()
+        self.assertEqual(self.client.get(reverse("care:service_update", args=[theirs.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("care:service_list")), "Other Clinic")
+        self.client.logout()
+        response = self.client.get(reverse("care:service_list"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response["Location"])
+        self.client.force_login(make_patient())
+        self.assertEqual(self.client.get(reverse("care:service_list")).status_code, 403)
+
+
+class DjangoAdminAccessTests(TestCase):
+    def setUp(self):
+        group = Group.objects.create(name="Clinic Receptionist")
+        group.permissions.set(Permission.objects.filter(
+            content_type__app_label="Care",
+            codename__in=["view_clinic", "view_service", "view_appointment", "change_appointment"]))
+        self.group = group
+        self.clinic = make_clinic()
+        self.other = make_clinic("Other Clinic")
+        patient = make_patient()
+        for clinic, hour in ((self.clinic, 9), (self.other, 9)):
+            Appointment.objects.create(patient=patient, clinic=clinic, service=clinic.services.first(),
+                                       date=future_day(), time=time(hour, 0))
+        self.desk = make_staff(self.clinic, "desk")
+        self.desk.profile.staff_type = Profile.RECEPTIONIST
+        self.desk.profile.save()
+
+    def test_no_admin_access_until_granted(self):
+        self.client.force_login(self.desk)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)  # not is_staff yet
+
+    def test_receptionist_sees_only_own_clinic_and_changes_status_only(self):
+        self.desk.is_staff = True  # the "Staff status" tick box in /admin/
+        self.desk.save()
+        self.desk.groups.add(self.group)
+        self.client.force_login(self.desk)
+        listing = self.client.get("/admin/Care/appointment/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.context["cl"].result_list), 1)
+        self.assertEqual(self.client.get("/admin/Care/appointment/add/").status_code, 403)
+        self.assertEqual(self.client.get("/admin/Care/profile/").status_code, 403)
+        other = Appointment.objects.get(clinic=self.other)
+        self.assertEqual(self.client.get(f"/admin/Care/appointment/{other.pk}/change/").status_code, 302)
+        mine = Appointment.objects.get(clinic=self.clinic)
+        self.client.post(f"/admin/Care/appointment/{mine.pk}/change/", {"status": "confirmed"})
+        mine.refresh_from_db()
+        self.assertEqual(mine.status, "confirmed")

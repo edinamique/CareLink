@@ -1,2 +1,0 @@
-# CareLink
-clinic management system

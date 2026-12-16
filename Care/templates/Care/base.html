@@ -21,18 +21,18 @@
     <nav id="nav-links" class="nav-links" aria-label="Main">
       <a href="{% url 'care:clinic_list' %}" {% if request.resolver_match.url_name == 'clinic_list' %}aria-current="page"{% endif %}>Find a clinic</a>
       {% if user.is_authenticated %}
-        {% if user_role == 'patient' %}
+        {% if user.profile.role == 'patient' %}
           <a href="{% url 'care:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>My dashboard</a>
           <a href="{% url 'care:my_appointments' %}" {% if request.resolver_match.url_name == 'my_appointments' %}aria-current="page"{% endif %}>My appointments</a>
-        {% elif user_role == 'staff' %}
+        {% elif user.profile.role == 'staff' %}
           <a href="{% url 'care:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>Schedule</a>
-          {% if staff_type == 'admin' %}
+          {% if user.profile.staff_type == 'admin' %}
             <a href="{% url 'care:team_list' %}">Team</a>
             <a href="{% url 'care:service_list' %}">Services</a>
             <a href="{% url 'care:clinic_settings' %}">Clinic settings</a>
           {% endif %}
           <a href="{% url 'care:staff_profile' %}">My profile</a>
-        {% elif user_role == 'admin' %}
+        {% elif user.is_superuser %}
           <a href="{% url 'admin:index' %}">Admin</a>
         {% endif %}
         <form method="post" action="{% url 'care:logout' %}" class="inline-form">{% csrf_token %}
