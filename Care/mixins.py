@@ -46,6 +46,15 @@ class ClinicAdminRequiredMixin(StaffRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
+class DoctorRequiredMixin(StaffRequiredMixin):
+    """Only doctors (not receptionists or the clinic admin)."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if user_role(request.user) == "staff" and request.user.profile.staff_type != Profile.DOCTOR:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+
 class RedirectLoggedInMixin:
     """Logged-in users have no reason to see the register pages."""
 

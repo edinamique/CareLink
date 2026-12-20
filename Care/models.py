@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -141,6 +142,10 @@ class Profile(models.Model):
     def __str__(self):
         return f"{self.user.username} ({self.get_role_display()})"
 
+    def clean(self):
+        if self.role == self.STAFF and not self.clinic_id:
+            raise ValidationError({"clinic": "Clinic staff must belong to a clinic."})
+
 
 STAFF_ACTIONS = {
     Profile.ADMIN: {"confirm", "complete", "cancel"},
@@ -176,6 +181,10 @@ class Appointment(models.Model):
     reason = models.CharField(max_length=300, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
     reminder_sent = models.BooleanField(default=False)
+    doctor_comment = models.TextField("Doctor's comment", max_length=1000, blank=True)
+    commented_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="comments_written")
+    commented_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -193,6 +202,11 @@ class Appointment(models.Model):
     def __str__(self):
         return f"{self.patient.username} @ {self.clinic.name} {self.date} {self.time:%H:%M}"
 
+    @property
+    def reference(self):
+        """The appointment ID shown to the patient, made automatically, e.g. CL-00012."""
+        return f"CL-{self.pk:05d}"
+                                                             
     @property
     def starts_at(self):
         return timezone.make_aware(datetime.combine(self.date, self.time))

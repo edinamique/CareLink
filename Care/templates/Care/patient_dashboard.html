@@ -17,6 +17,7 @@
       {% for a in upcoming %}
       <article class="card appt">
         <p class="appt-when">{{ a.date|date:"D j M" }} · {{ a.time|time:"H:i" }}</p>
+        <p class="muted">Appointment ID: <strong>{{ a.reference }}</strong></p>
         <h3>{{ a.clinic.name }}</h3>
         <p class="muted">{{ a.service.name|default:"-" }}</p>
         {% include "Care/_status.html" with status=a.status label=a.get_status_display %}
@@ -36,7 +37,11 @@
     <div class="section-head"><h2>Recent history</h2><a href="{% url 'care:my_appointments' %}">See all</a></div>
     <ul class="history">
       {% for a in recent %}
-      <li><span>{{ a.date|date:"j M Y" }} · {{ a.clinic.name }}</span>{% include "Care/_status.html" with status=a.status label=a.get_status_display %}</li>
+      <li>
+        <div><span>{{ a.reference }} · {{ a.date|date:"j M Y" }} · {{ a.clinic.name }}</span>
+          {% if a.doctor_comment %}<div class="doctor-note"><strong>Doctor's comment:</strong><br>{{ a.doctor_comment|linebreaksbr }}</div>{% endif %}</div>
+        {% include "Care/_status.html" with status=a.status label=a.get_status_display %}
+      </li>
       {% endfor %}
     </ul>
     {% endif %}

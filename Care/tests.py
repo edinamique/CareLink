@@ -327,3 +327,82 @@ class DjangoAdminAccessTests(TestCase):
         self.client.post(f"/admin/Care/appointment/{mine.pk}/change/", {"status": "confirmed"})
         mine.refresh_from_db()
         self.assertEqual(mine.status, "confirmed")
+
+
+class DoctorCommentAndReferenceTests(TestCase):
+    def setUp(self):
+        self.clinic = make_clinic()
+        self.patient = make_patient()
+        self.boss = make_staff(self.clinic, "boss")
+        self.doc = make_staff(self.clinic, "doc")
+        self.doc.profile.staff_type = Profile.DOCTOR
+        self.doc.profile.save()
+        self.appt = Appointment.objects.create(
+            patient=self.patient, clinic=self.clinic, service=self.clinic.services.first(),
+            date=future_day(), time=time(11, 0), status=Appointment.COMPLETED)
+        self.url = reverse("care:appointment_comment", args=[self.appt.pk])
+
+    def test_booking_gives_an_appointment_id(self):
+        self.client.force_login(self.patient)
+        response = self.client.post(
+            reverse("care:book", args=[self.clinic.pk]),
+            {"service": self.clinic.services.first().pk, "date": future_day().isoformat(),
+             "time": "09:00", "reason": "Cough"}, follow=True)
+        new = Appointment.objects.exclude(pk=self.appt.pk).get()
+        self.assertRegex(new.reference, r"^CL-\d{5}$")
+        self.assertContains(response, new.reference)
+
+    def test_only_doctor_can_comment_and_patient_sees_it(self):
+        for user in (self.boss, self.patient):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_login(self.doc)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertContains(self.client.get(reverse("care:dashboard") + f"?date={self.appt.date}"), "Add comment")
+        self.client.post(self.url, {"doctor_comment": "Drink water and rest."})
+        self.appt.refresh_from_db()
+        self.assertEqual(self.appt.commented_by, self.doc)
+        self.client.force_login(self.patient)
+        for name in ("care:my_appointments", "care:dashboard"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, "Drink water and rest.")
+            self.assertContains(page, self.appt.reference)
+
+    def test_comment_only_on_completed_appointments_of_own_clinic(self):
+        self.appt.status = Appointment.CONFIRMED
+        self.appt.save()
+        self.client.force_login(self.doc)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.appt.status = Appointment.COMPLETED
+        self.appt.save()
+        other_doc = make_staff(make_clinic("Other Clinic"), "other_doc")
+        other_doc.profile.staff_type = Profile.DOCTOR
+        other_doc.profile.save()
+        self.client.force_login(other_doc)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class SuperuserAddsStaffTests(TestCase):
+    def test_superuser_adds_staff_with_profile_and_access_in_one_page(self):
+        from django.contrib.auth.models import Group
+        clinic = make_clinic()
+        group = Group.objects.create(name="Clinic Receptionist")
+        root = User.objects.create_superuser("root", "r@x.com", "pass12345")
+        self.client.force_login(root)
+        self.assertEqual(self.client.get("/admin/auth/user/add/").status_code, 200)
+        response = self.client.post("/admin/auth/user/add/", {
+            "username": "newdesk", "password1": "Str0ng-pass-99", "password2": "Str0ng-pass-99",
+            "profile-TOTAL_FORMS": "1", "profile-INITIAL_FORMS": "0",
+            "profile-MIN_NUM_FORMS": "0", "profile-MAX_NUM_FORMS": "1",
+            "profile-0-role": "staff", "profile-0-clinic": clinic.pk,
+            "profile-0-staff_type": "receptionist", "profile-0-phone": "",
+            "profile-0-specialization": "", "profile-0-bio": ""})
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context["errors"])
+        user = User.objects.get(username="newdesk")
+        self.assertEqual((user.profile.clinic, user.profile.staff_type), (clinic, "receptionist"))
+        # then, on the change page, the superuser gives access (Staff status + Group)
+        user.is_staff = True
+        user.save()
+        user.groups.add(group)
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)

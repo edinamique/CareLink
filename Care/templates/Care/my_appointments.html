@@ -11,14 +11,16 @@
     {% if appointments %}
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Date and time</th><th>Clinic</th><th>Service</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>ID</th><th>Date and time</th><th>Clinic</th><th>Service</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
         {% for a in appointments %}
           <tr>
+            <td data-label="ID"><strong>{{ a.reference }}</strong></td>
             <td data-label="When">{{ a.date|date:"D j M Y" }}<br><strong>{{ a.time|time:"H:i" }}</strong></td>
             <td data-label="Clinic"><a href="{% url 'care:clinic_detail' a.clinic.pk %}">{{ a.clinic.name }}</a></td>
             <td data-label="Service">{{ a.service.name|default:"-" }}</td>
-            <td data-label="Status">{% include "Care/_status.html" with status=a.status label=a.get_status_display %}</td>
+            <td data-label="Status">{% include "Care/_status.html" with status=a.status label=a.get_status_display %}
+              {% if a.doctor_comment %}<div class="doctor-note"><strong>Doctor's comment{% if a.commented_by %} ({{ a.commented_by.get_full_name|default:a.commented_by.username }}){% endif %}:</strong><br>{{ a.doctor_comment|linebreaksbr }}</div>{% endif %}</td>
             <td class="actions">
               {% if a.patient_can_change %}
               <a class="btn btn-ghost btn-small" href="{% url 'care:reschedule' a.pk %}">Reschedule</a>

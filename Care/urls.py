@@ -38,6 +38,8 @@ urlpatterns = [
     path("appointments/<int:pk>/cancel/", views.CancelAppointmentView.as_view(), name="cancel"),
 
     # Clinic staff
+    path("staff/appointments/<int:pk>/comment/", views.AppointmentCommentView.as_view(),
+         name="appointment_comment"),
     path("staff/appointments/<int:pk>/<str:action>/", views.StaffAppointmentActionView.as_view(),
          name="staff_action"),
     path("staff/clinic/", views.ClinicSettingsView.as_view(), name="clinic_settings"),

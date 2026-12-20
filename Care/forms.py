@@ -56,7 +56,7 @@ class PatientRegisterForm(UserCreationForm):
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
         self.fields["email"].required = True
-        self.fields["email"].help_text = "Appointment reminders are sent here."
+        self.fields["email"].help_text = "Your contact email."
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -153,6 +153,22 @@ class StaffProfileForm(forms.ModelForm):
 
 
 TEAM_TYPES = [(Profile.DOCTOR, "Doctor"), (Profile.RECEPTIONIST, "Receptionist")]
+
+
+class DoctorCommentForm(forms.ModelForm):
+    """The doctor's comment on a completed appointment (the patient can read it)."""
+
+    class Meta:
+        model = Appointment
+        fields = ["doctor_comment"]
+        labels = {"doctor_comment": "Comment for the patient"}
+        widgets = {"doctor_comment": forms.Textarea(attrs={"rows": 6})}
+
+    def clean_doctor_comment(self):
+        comment = self.cleaned_data["doctor_comment"].strip()
+        if not comment:
+            raise ValidationError("Please write a comment.")
+        return comment
 
 
 class TeamCreateForm(UserCreationForm):

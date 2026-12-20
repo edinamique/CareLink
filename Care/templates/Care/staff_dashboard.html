@@ -33,10 +33,11 @@
     {% if appointments %}
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Time</th><th>Patient</th><th>Service</th><th>Reason</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>ID</th><th>Time</th><th>Patient</th><th>Service</th><th>Reason</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
         {% for a in appointments %}
           <tr>
+            <td data-label="ID">{{ a.reference }}</td>
             <td data-label="Time"><strong>{{ a.time|time:"H:i" }}</strong></td>
             <td data-label="Patient">{{ a.patient.get_full_name|default:a.patient.username }}{% if a.patient.profile.phone %}<br><span class="muted">{{ a.patient.profile.phone }}</span>{% endif %}</td>
             <td data-label="Service">{{ a.service.name|default:"-" }}</td>
@@ -49,8 +50,12 @@
                 <form method="post" action="{% url 'care:staff_action' a.pk 'complete' %}">{% csrf_token %}<button class="btn btn-small" type="submit">Mark completed</button></form>
               {% endif %}
               {% if 'cancel' in staff_actions %}{% if a.status == 'pending' or a.status == 'confirmed' %}
-                <form method="post" action="{% url 'care:staff_action' a.pk 'cancel' %}" data-confirm="Cancel this appointment? The patient will be notified.">{% csrf_token %}<button class="btn btn-danger-ghost btn-small" type="submit">Cancel</button></form>
+                <form method="post" action="{% url 'care:staff_action' a.pk 'cancel' %}" data-confirm="Cancel this appointment?">{% csrf_token %}<button class="btn btn-danger-ghost btn-small" type="submit">Cancel</button></form>
               {% endif %}{% endif %}
+              {% if a.status == 'completed' %}
+                {% if a.doctor_comment %}<div class="doctor-note"><strong>Doctor's comment:</strong><br>{{ a.doctor_comment|linebreaksbr }}</div>{% endif %}
+                {% if can_comment %}<a class="btn btn-ghost btn-small" href="{% url 'care:appointment_comment' a.pk %}">{% if a.doctor_comment %}Edit comment{% else %}Add comment{% endif %}</a>{% endif %}
+              {% endif %}
             </td>
           </tr>
         {% endfor %}

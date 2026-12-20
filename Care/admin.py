@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import User
 
 from .models import Appointment, Clinic, Profile, Service
 
@@ -19,6 +21,26 @@ class ClinicScopedAdminMixin:
         if profile is None or profile.clinic_id is None:
             return queryset.none()
         return queryset.filter(**{self.clinic_field: profile.clinic_id})
+
+
+class ProfileInline(admin.StackedInline):
+    """Lets the superuser set role, clinic and position on the same page as the user."""
+
+    model = Profile
+    can_delete = False
+    fields = ("role", "clinic", "staff_type", "phone", "specialization", "bio")
+
+
+class UserAdmin(BaseUserAdmin):
+    """Add a staff member: username and password, then Profile (clinic and position),
+    then Staff status and Groups (what they may do in /admin/)."""
+
+    inlines = [ProfileInline]
+    list_display = ("username", "first_name", "last_name", "is_staff", "is_active")
+
+
+admin.site.unregister(User)
+admin.site.register(User, UserAdmin)
 
 
 class ServiceInline(admin.TabularInline):
@@ -67,7 +89,7 @@ class ProfileAdmin(admin.ModelAdmin):
 
 @admin.register(Appointment)
 class AppointmentAdmin(ClinicScopedAdminMixin, admin.ModelAdmin):
-    list_display = ("patient", "clinic", "service", "date", "time", "status", "reminder_sent")
+    list_display = ("reference", "patient", "clinic", "service", "date", "time", "status")
     search_fields = ("patient__username", "patient__first_name", "clinic__name")
     date_hierarchy = "date"
 

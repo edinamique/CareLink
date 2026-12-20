@@ -20,10 +20,11 @@ from django.views import View
 from django.views.generic import (CreateView, DeleteView, DetailView, FormView, ListView,
                                   TemplateView, UpdateView)
 
-from .forms import (AppointmentForm, ClinicRegisterForm, ClinicSettingsForm,
+from .forms import (AppointmentForm, ClinicRegisterForm, ClinicSettingsForm, DoctorCommentForm,
                     PatientRegisterForm, ServiceForm, StaffProfileForm, TeamCreateForm,
                     TeamEditForm)
-from .mixins import (BookableClinicMixin, ClinicAdminRequiredMixin, OwnAppointmentMixin,
+from .mixins import (BookableClinicMixin, ClinicAdminRequiredMixin, DoctorRequiredMixin,
+                     OwnAppointmentMixin,
                      OwnClinicMixin, PatientRequiredMixin, RedirectLoggedInMixin,
                      ServiceFormMixin, StaffRequiredMixin, TitleMixin)
 from .models import (DISTRICTS, STAFF_ACTIONS, Appointment, Clinic, Profile, Service,
@@ -234,6 +235,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         return {
             "staff_type": profile.staff_type,
             "staff_actions": STAFF_ACTIONS[profile.staff_type],
+            "can_comment": profile.staff_type == Profile.DOCTOR,
             "clinic": clinic, "day": day, "is_today": day == today,
             "prev_day": day - timedelta(days=1), "next_day": day + timedelta(days=1),
             "appointments": appointments, "status": status,
@@ -270,12 +272,13 @@ class BookAppointmentView(LoginRequiredMixin, PatientRequiredMixin, BookableClin
     def form_valid(self, form):
         try:
             with transaction.atomic():
-                Appointment.objects.create(patient=self.request.user, clinic=self.clinic,
-                                           **form.cleaned_data)
+                appointment = Appointment.objects.create(
+                    patient=self.request.user, clinic=self.clinic, **form.cleaned_data)
         except IntegrityError:  # two people clicked the same slot at the same moment
             form.add_error(None, "Sorry, that slot has just been taken. Please pick another.")
             return self.form_invalid(form)
-        messages.success(self.request, "Appointment booked! The clinic will confirm it shortly.")
+        messages.success(self.request, f"Appointment booked! Your appointment ID is {appointment.reference}. "
+                                       "The clinic will confirm it shortly.")
         return super().form_valid(form)
 
 
@@ -377,6 +380,35 @@ class StaffAppointmentActionView(LoginRequiredMixin, StaffRequiredMixin, View):
             name = appointment.patient.get_full_name() or appointment.patient.username
             messages.success(request, f"Appointment for {name} is now {new_status}.")
         return redirect(f"{reverse('care:dashboard')}?date={day}")
+
+
+class AppointmentCommentView(LoginRequiredMixin, DoctorRequiredMixin, TitleMixin, UpdateView):
+    """A doctor writes (or edits) a comment on a COMPLETED appointment of their clinic."""
+
+    form_class = DoctorCommentForm
+    template_name = "Care/staff_form.html"
+    title = "Comment for the patient"
+
+    def get_queryset(self):
+        return Appointment.objects.filter(clinic=self.request.user.profile.clinic,
+                                          status=Appointment.COMPLETED)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        a = self.object
+        name = a.patient.get_full_name() or a.patient.username
+        context["subtitle"] = f"{a.reference}: {name}, {a.service.name if a.service else '-'}, {a.date:%d %b %Y}"
+        return context
+
+    def form_valid(self, form):
+        form.instance.commented_by = self.request.user
+        form.instance.commented_at = timezone.now()
+        response = super().form_valid(form)
+        messages.success(self.request, "Comment saved. The patient can now see it.")
+        return response
+
+    def get_success_url(self):
+        return f"{reverse('care:dashboard')}?date={self.object.date.isoformat()}"
 
 
 class ClinicSettingsView(LoginRequiredMixin, ClinicAdminRequiredMixin, SuccessMessageMixin,
